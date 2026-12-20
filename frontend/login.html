@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | AeroInspect</title>
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="auth-body">
+  <aside class="auth-visual">
+    <a class="brand" href="index.html"><span class="brand-mark"><svg viewBox="0 0 48 48"><path d="M24 6 38 14v18L24 40 10 32V14Z"/><path d="m24 14 8 5v10l-8 5-8-5V19Z"/><circle cx="24" cy="24" r="3"/></svg></span><span>Aero<span>Inspect</span></span></a>
+    <div class="auth-visual-copy"><h1>Infrastructure insight from every flight.</h1><p>Manage inspections, evidence and defect reports in one secure workspace.</p></div>
+    <div class="auth-visual-footer">AeroInspect · AI-powered inspection platform</div>
+  </aside>
+  <main class="auth-panel">
+    <section class="auth-card">
+      <h2>Welcome back</h2><p>Sign in to your AeroInspect workspace.</p>
+      <div class="alert error" id="authAlert"></div>
+      <form id="loginForm" novalidate>
+        <div class="form-group"><label for="email">Email address</label><input class="field" id="email" type="email" autocomplete="email" placeholder="name@company.com"><span class="field-error" id="emailError"></span></div>
+        <div class="form-group"><label for="password">Password</label><div class="password-wrap"><input class="field" id="password" type="password" autocomplete="current-password" placeholder="Enter your password"><button class="password-toggle" type="button" aria-label="Show password">◎</button></div><span class="field-error" id="passwordError"></span></div>
+        <div class="auth-options"><label><input id="remember" type="checkbox"> Remember me</label><a href="#" onclick="event.preventDefault();alert('Password recovery will be available after backend setup.')">Forgot password?</a></div>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </form>
+      <div class="auth-switch">New to AeroInspect? <a href="register.html">Create an account</a></div>
+    </section>
+  </main>
+  <script src="js/api.js"></script><script src="js/auth.js"></script>
+</body>
+</html>

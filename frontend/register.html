@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | AeroInspect</title>
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="auth-body">
+  <aside class="auth-visual">
+    <a class="brand" href="index.html"><span class="brand-mark"><svg viewBox="0 0 48 48"><path d="M24 6 38 14v18L24 40 10 32V14Z"/><path d="m24 14 8 5v10l-8 5-8-5V19Z"/><circle cx="24" cy="24" r="3"/></svg></span><span>Aero<span>Inspect</span></span></a>
+    <div class="auth-visual-copy"><h1>Build a safer inspection workflow.</h1><p>Create a workspace for your infrastructure imagery and field reports.</p></div>
+    <div class="auth-visual-footer">AeroInspect · AI-powered inspection platform</div>
+  </aside>
+  <main class="auth-panel">
+    <section class="auth-card">
+      <h2>Create account</h2><p>Start setting up your AeroInspect workspace.</p>
+      <div class="alert error" id="authAlert"></div><div class="alert success" id="authSuccess"></div>
+      <form id="registerForm" novalidate>
+        <div class="form-group"><label for="name">Full name</label><input class="field" id="name" type="text" autocomplete="name" placeholder="Alex Morgan"><span class="field-error" id="nameError"></span></div>
+        <div class="form-group"><label for="email">Email address</label><input class="field" id="email" type="email" autocomplete="email" placeholder="name@company.com"><span class="field-error" id="emailError"></span></div>
+        <div class="form-group"><label for="phone">Phone number</label><input class="field" id="phone" type="tel" autocomplete="tel" placeholder="+1 555 000 0000"><span class="field-error" id="phoneError"></span></div>
+        <div class="form-group"><label for="password">Password</label><div class="password-wrap"><input class="field" id="password" type="password" autocomplete="new-password" placeholder="Create a password"><button class="password-toggle" type="button" aria-label="Show password">◎</button></div><div class="password-strength" id="passwordStrength"><i></i><i></i><i></i><i></i></div><p class="password-guidance">Use at least 8 characters with upper, lower and numeric characters.</p><span class="field-error" id="passwordError"></span></div>
+        <div class="form-group"><label for="confirmPassword">Confirm password</label><input class="field" id="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password"><span class="field-error" id="confirmPasswordError"></span></div>
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </form>
+      <div class="auth-switch">Already have an account? <a href="login.html">Sign in</a></div>
+    </section>
+  </main>
+  <script src="js/api.js"></script><script src="js/auth.js"></script>
+</body>
+</html>

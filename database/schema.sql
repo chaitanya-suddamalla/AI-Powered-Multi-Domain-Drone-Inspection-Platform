@@ -1,0 +1,41 @@
+CREATE TABLE IF NOT EXISTS users (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  phone VARCHAR(30),
+  password VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS inspections (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title VARCHAR(150) NOT NULL,
+  domain VARCHAR(100) NOT NULL,
+  location VARCHAR(255),
+  description VARCHAR(2000),
+  priority VARCHAR(20) NOT NULL,
+  inspection_date DATE,
+  status VARCHAR(20) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_inspections_user ON inspections(user_id);
+CREATE INDEX IF NOT EXISTS idx_inspections_domain ON inspections(domain);
+
+CREATE TABLE IF NOT EXISTS inspection_images (
+  id BIGSERIAL PRIMARY KEY,
+  inspection_id BIGINT NOT NULL REFERENCES inspections(id) ON DELETE CASCADE,
+  image_path VARCHAR(1000) NOT NULL,
+  original_filename VARCHAR(255) NOT NULL,
+  uploaded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS detections (
+  id BIGSERIAL PRIMARY KEY,
+  image_id BIGINT NOT NULL REFERENCES inspection_images(id) ON DELETE CASCADE,
+  defect_class VARCHAR(255) NOT NULL,
+  confidence DOUBLE PRECISION,
+  severity VARCHAR(30),
+  bounding_box VARCHAR(1000),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
