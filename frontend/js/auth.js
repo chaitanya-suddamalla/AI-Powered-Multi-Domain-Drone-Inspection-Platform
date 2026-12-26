@@ -19,8 +19,16 @@ function showAlert(message) {
   alert.classList.add('visible');
 }
 
+function setSubmitting(form, submitting, label) {
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = submitting;
+  button.textContent = submitting ? label : button.dataset.label;
+}
+
 const loginForm = document.getElementById('loginForm');
 if (loginForm) {
+  const submitButton = loginForm.querySelector('button[type="submit"]');
+  submitButton.dataset.label = submitButton.textContent;
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     setError('emailError',''); setError('passwordError','');
@@ -30,18 +38,22 @@ if (loginForm) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('emailError','Enter a valid email address.'); valid = false; }
     if (!password) { setError('passwordError','Password is required.'); valid = false; }
     if (!valid) return;
+    setSubmitting(loginForm, true, 'Signing in…');
     try {
       const result = await AeroInspectApi.post('/auth/login', { email, password });
-      localStorage.setItem('aeroinspect_token', result.token);
+      AeroInspectApi.setToken(result.token, document.getElementById('remember').checked);
       window.location.href = 'dashboard.html';
     } catch (error) {
       showAlert(error.message);
+      setSubmitting(loginForm, false);
     }
   });
 }
 
 const registerForm = document.getElementById('registerForm');
 if (registerForm) {
+  const submitButton = registerForm.querySelector('button[type="submit"]');
+  submitButton.dataset.label = submitButton.textContent;
   const password = document.getElementById('password');
   password.addEventListener('input', () => {
     const value = password.value;
@@ -69,14 +81,22 @@ if (registerForm) {
     if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(data.password)) { setError('passwordError','Password does not meet the requirements.'); valid=false; }
     if (data.password !== data.confirmPassword) { setError('confirmPasswordError','Passwords do not match.'); valid=false; }
     if (!valid) return;
+    setSubmitting(registerForm, true, 'Creating account…');
     try {
-      await AeroInspectApi.post('/auth/register', data);
+      const result = await AeroInspectApi.post('/auth/register', {
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        password: data.password
+      });
+      AeroInspectApi.setToken(result.token);
       const success = document.getElementById('authSuccess');
-      success.textContent = 'Account created. Redirecting to sign in…';
+      success.textContent = 'Account created. Opening your workspace…';
       success.classList.add('visible');
-      setTimeout(() => window.location.href = 'login.html', 900);
+      setTimeout(() => window.location.href = 'dashboard.html', 500);
     } catch (error) {
       showAlert(error.message);
+      setSubmitting(registerForm, false);
     }
   });
 }

@@ -23,7 +23,7 @@ const icons = {
 const grid = document.getElementById('domainGrid');
 
 grid.innerHTML = domains.map((domain) => `
-  <article class="domain-card">
+  <article class="domain-card" data-domain="${domain.id}">
     <div class="domain-card-top">
       <div class="domain-icon">${icons[domain.icon]}</div>
       <span class="model-status ${domain.modelAvailable ? 'available' : 'unavailable'}">
@@ -35,6 +35,27 @@ grid.innerHTML = domains.map((domain) => `
     <a href="register.html" aria-label="Start ${domain.name}">Explore <span>→</span></a>
   </article>
 `).join('');
+
+AeroInspectApi.get('/domains').then((liveDomains) => {
+  const byId = new Map(liveDomains.map((domain) => [domain.id, domain]));
+  grid.querySelectorAll('[data-domain]').forEach((card) => {
+    const domain = byId.get(card.dataset.domain);
+    if (!domain) return;
+    const badge = card.querySelector('.model-status');
+    badge.className = `model-status ${domain.modelAvailable ? 'available' : 'unavailable'}`;
+    badge.textContent = domain.modelAvailable ? 'YOLO model ready' : 'YOLO unavailable';
+  });
+}).catch(() => {
+  grid.querySelectorAll('.model-status').forEach((badge) => {
+    badge.textContent = 'YOLO service status unavailable';
+  });
+});
+
+AeroInspectApi.get('/ai/status').then((status) => {
+  document.getElementById('yoloStatus').textContent = status.modelAvailable ? 'Ready' : 'Unavailable';
+}).catch(() => {
+  document.getElementById('yoloStatus').textContent = 'Service offline';
+});
 
 const navToggle = document.querySelector('.nav-toggle');
 const navMenu = document.querySelector('.nav-menu');

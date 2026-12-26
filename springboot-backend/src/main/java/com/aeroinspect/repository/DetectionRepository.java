@@ -6,4 +6,5 @@ import java.util.List;
 public interface DetectionRepository extends JpaRepository<Detection,Long>{
   List<Detection> findByImageIn(List<InspectionImage> images);
   long countByImageIn(List<InspectionImage> images);
+  void deleteByImage(InspectionImage image);
 }

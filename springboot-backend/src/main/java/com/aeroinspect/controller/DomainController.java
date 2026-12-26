@@ -3,6 +3,7 @@ package com.aeroinspect.controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
+import com.aeroinspect.service.YoloStatusService;
 
 @RestController
 public class DomainController {
@@ -16,8 +17,16 @@ public class DomainController {
       new DomainInfo("road-bridge", "Road & Bridge Inspection", "Road surface defects, joints and bridge damage.", false, "UNAVAILABLE"),
       new DomainInfo("industrial", "Industrial Infrastructure", "Plant structures and equipment surface defects.", false, "UNAVAILABLE"));
 
+  private final YoloStatusService yolo;
+
+  public DomainController(YoloStatusService yolo) { this.yolo = yolo; }
+
   @GetMapping("/api/domains")
-  public List<DomainInfo> domains() { return DOMAINS; }
+  public List<DomainInfo> domains() {
+    boolean available = yolo.status().modelAvailable();
+    return DOMAINS.stream().map(domain -> new DomainInfo(domain.id(), domain.name(), domain.description(),
+        available, available ? "READY" : "UNAVAILABLE")).toList();
+  }
 
   public record DomainInfo(String id, String name, String description, boolean modelAvailable, String modelStatus) {}
 }

@@ -26,7 +26,7 @@ public class SecurityConfig {
     http.csrf(csrf -> csrf.disable()).cors(Customizer.withDefaults())
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/auth/**", "/api/domains", "/actuator/health").permitAll()
+            .requestMatchers("/api/auth/**", "/api/domains", "/api/ai/status", "/actuator/health").permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
             .anyRequest().authenticated())
         .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) ->

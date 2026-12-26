@@ -9,6 +9,7 @@ import com.aeroinspect.repository.UserRepository;
 import com.aeroinspect.security.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +34,11 @@ public class AuthService {
     user.setEmail(email);
     user.setPhone(request.phone());
     user.setPassword(passwords.encode(request.password()));
-    users.save(user);
+    try {
+      users.saveAndFlush(user);
+    } catch (DataIntegrityViolationException ex) {
+      throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists.");
+    }
     return new AuthResponse(jwt.issue(user.getEmail()), user.getName(), user.getEmail());
   }
 

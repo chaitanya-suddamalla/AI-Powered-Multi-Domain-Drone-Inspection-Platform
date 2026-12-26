@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-aeroinspect}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aeroinspect}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - aeroinspect-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -17,5 +17,53 @@ services:
       timeout: 5s
       retries: 10
 
+  backend:
+    build:
+      context: ./springboot-backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-aeroinspect}
+      DB_USERNAME: ${POSTGRES_USER:-aeroinspect}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-aeroinspect}
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-before-deploy-2026}
+      UPLOAD_DIR: /app/uploads
+      AI_BASE_URL: http://yolo:8001
+    ports:
+      - "8080:8080"
+    volumes:
+      - aeroinspect-uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      yolo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  yolo:
+    build:
+      context: ./yolo-service
+    environment:
+      YOLO_MODEL_PATH: /models/aeroinspect.pt
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./models:/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5500:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
 volumes:
   aeroinspect-postgres-data:
+  aeroinspect-uploads:

@@ -9,6 +9,6 @@ public class InspectionDtos {
   public record UpdateRequest(@Size(max=150) String title,@Size(max=255) String location,@Size(max=2000) String description,Priority priority,String status,LocalDate inspectionDate){}
   public record InspectionResponse(Long id,String title,String domain,String location,String description,String priority,String status,LocalDate inspectionDate,Instant createdAt){}
   public record DashboardResponse(long totalInspections,long completedInspections,long pendingInspections,long inProgressInspections,long totalDetectedDefects,List<InspectionResponse> recentInspections){}
-  public record ProfileRequest(@NotBlank @Size(max=100) String name,@Size(max=30) String phone){}
+  public record ProfileRequest(@NotBlank @Size(min=2,max=100) String name,@Size(max=30) String phone){}
   public record ProfileResponse(Long id,String name,String email,String phone){}
 }

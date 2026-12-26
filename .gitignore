@@ -5,6 +5,8 @@ springboot-backend/target/
 
 # Local uploads and runtime files
 springboot-backend/uploads/
+/models/*.pt
+/models/*.onnx
 *.log
 
 # IDE and OS

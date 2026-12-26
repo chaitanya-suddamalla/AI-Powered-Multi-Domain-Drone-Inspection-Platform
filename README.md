@@ -2,45 +2,40 @@
 
 AeroInspect is a multi-domain drone inspection platform for reviewing infrastructure imagery and defect detections.
 
-## Current phase
+## Run the complete application
 
-The frontend application shell and user workflows are implemented. Spring Boot now provides
-JWT authentication, user-owned inspection CRUD, dashboard data, image uploads and detection
-status APIs. The frontend remains connected to live backend data where available. AI and report
-content is not fabricated: no detection model is configured yet.
-
-## Run the frontend
-
-Open `frontend/index.html` directly in a browser, or serve the frontend directory:
+Install Docker Desktop, then from the project root:
 
 ```powershell
-cd frontend
-python -m http.server 5500
+docker compose up --build
 ```
 
-Then open `http://localhost:5500`.
+Open `http://localhost:5500`. The stack starts the static frontend, Spring Boot API,
+PostgreSQL database, and YOLO inference service.
 
-When Spring Boot is available, the frontend API client sends requests to
-`http://localhost:8080/api`.
+Registration and login use JWT authentication. User accounts and inspections are stored
+in PostgreSQL; uploaded images are stored in a persistent Docker volume.
 
-## Run Spring Boot locally
+## Configure YOLO
 
-From the project root:
+Place a trained Ultralytics YOLO `.pt` model at `models/aeroinspect.pt`, then restart the
+services. The model should be trained for the inspection defects and domains you intend to
+support. The inference service returns detected class, confidence, and bounding box; severity
+is deliberately marked unassessed until a validated severity policy is defined.
+
+The repository does not include trained weights or a domain-specific dataset. Without weights,
+the app clearly reports YOLO as unavailable and does not fabricate predictions.
+
+## Development and tests
+
+Backend tests use an in-memory H2 database:
 
 ```powershell
 $env:JAVA_HOME = "$env:LOCALAPPDATA\jdks\jdk-25.0.2"
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 $mvn = "$env:USERPROFILE\.maven\maven-3.9.15\bin\mvn.cmd"
 & $mvn -f springboot-backend/pom.xml test
-& $mvn -f springboot-backend/pom.xml spring-boot:run
 ```
 
-The backend uses PostgreSQL by default. Development defaults are:
-
-- Database: `aeroinspect`
-- Username: `aeroinspect`
-- Password: `aeroinspect`
-- Port: `8080`
-
-Use environment variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`,
-`UPLOAD_DIR`, `AI_BASE_URL` and `SERVER_PORT` for configuration.
+Set `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `JWT_SECRET` in a local `.env`
+file before deployment. Do not use the development defaults in production.

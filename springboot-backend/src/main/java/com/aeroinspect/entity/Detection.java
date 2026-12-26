@@ -24,7 +24,12 @@ public class Detection {
   public Long getId() { return id; }
   public InspectionImage getImage() { return image; }
   public String getDefectClass() { return defectClass; }
+  public void setDefectClass(String defectClass) { this.defectClass = defectClass; }
   public Double getConfidence() { return confidence; }
+  public void setConfidence(Double confidence) { this.confidence = confidence; }
   public String getSeverity() { return severity; }
+  public void setSeverity(String severity) { this.severity = severity; }
   public String getBoundingBox() { return boundingBox; }
+  public void setBoundingBox(String boundingBox) { this.boundingBox = boundingBox; }
+  public void setImage(InspectionImage image) { this.image = image; }
 }

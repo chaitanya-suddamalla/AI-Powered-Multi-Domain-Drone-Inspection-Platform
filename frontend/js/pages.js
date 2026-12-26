@@ -1,63 +1,84 @@
 const pageName = location.pathname.split('/').pop();
 
-const previewBanner = '<div class="preview-banner"><strong>Preview mode</strong><span>Backend data is not connected yet. No AI predictions or saved records are shown as real results.</span></div>';
-
 function setContent(html) {
   document.getElementById('appContent').innerHTML = html;
 }
 
+function showPageError(message) {
+  const alert = document.getElementById('pageAlert');
+  if (!alert) return;
+  alert.textContent = message;
+  alert.classList.add('visible');
+}
+
+function inspectionDate(inspection) {
+  return inspection.inspectionDate || (inspection.createdAt
+    ? new Date(inspection.createdAt).toLocaleDateString()
+    : '—');
+}
+
 function dashboard() {
   appShell.init('dashboard','Dashboard');
-  setContent(`${previewBanner}<div class="page-content">
-    <div class="page-header"><div><h2>Good morning, Alex</h2><p>Overview of your inspection workspace</p></div><a class="btn btn-primary" href="create-inspection.html">＋ New Inspection</a></div>
+  setContent(`<div class="page-content">
+    <div class="page-header"><div><h2>Inspection workspace</h2><p>Your saved inspection activity</p></div><a class="btn btn-primary" href="create-inspection.html">＋ New Inspection</a></div>
     <div class="stats-grid">
-      <div class="stat-card"><span>Total inspections</span><strong>12</strong><small>Preview data</small></div>
-      <div class="stat-card"><span>Completed</span><strong>8</strong><small>Preview data</small></div>
-      <div class="stat-card"><span>Pending</span><strong>4</strong><small>Preview data</small></div>
-      <div class="stat-card"><span>Detected defects</span><strong>26</strong><small>Preview data</small></div>
+      <div class="stat-card"><span>Total inspections</span><strong id="totalInspections">—</strong><small>Live account data</small></div>
+      <div class="stat-card"><span>Completed</span><strong id="completedInspections">—</strong><small>Live account data</small></div>
+      <div class="stat-card"><span>Pending</span><strong id="pendingInspections">—</strong><small>Live account data</small></div>
+      <div class="stat-card"><span>Detected defects</span><strong id="totalDefects">—</strong><small>YOLO results</small></div>
     </div>
     <div class="dashboard-grid">
-      <section class="card"><div class="card-header"><h3>Recent inspections</h3><a href="history.html" style="color:#1b66d9;font-size:11px;font-weight:800">View all</a></div><div class="table-wrap"><table><thead><tr><th>Inspection</th><th>Domain</th><th>Date</th><th>Status</th></tr></thead><tbody><tr><td>West Bridge Survey</td><td>Road &amp; Bridge</td><td>18 Dec 2026</td><td><span class="status completed">Completed</span></td></tr><tr><td>Solar Array Block C</td><td>Solar Panel</td><td>17 Dec 2026</td><td><span class="status in-progress">In progress</span></td></tr><tr><td>North Dam Wall</td><td>Dam Inspection</td><td>14 Dec 2026</td><td><span class="status pending">Pending</span></td></tr></tbody></table></div></section>
-      <section class="card"><div class="card-header"><h3>Domain summary</h3></div><div class="domain-summary"><div class="domain-row"><strong>Road &amp; Bridge</strong><span>4</span><div class="domain-bar"><i style="width:80%"></i></div></div><div class="domain-row"><strong>Solar Panel</strong><span>3</span><div class="domain-bar"><i style="width:60%"></i></div></div><div class="domain-row"><strong>Building</strong><span>3</span><div class="domain-bar"><i style="width:60%"></i></div></div><div class="domain-row"><strong>Dam</strong><span>2</span><div class="domain-bar"><i style="width:40%"></i></div></div></div></section>
+      <section class="card"><div class="card-header"><h3>Recent inspections</h3><a href="history.html" style="color:#1b66d9;font-size:11px;font-weight:800">View all</a></div><div class="table-wrap"><table><thead><tr><th>Inspection</th><th>Domain</th><th>Date</th><th>Status</th></tr></thead><tbody id="recentInspections"><tr><td colspan="4">Loading your inspections…</td></tr></tbody></table></div></section>
+      <section class="card"><div class="card-header"><h3>Domain summary</h3></div><div class="domain-summary" id="domainSummary"><p>Loading domain totals…</p></div></section>
     </div>
+    <div class="alert error" id="pageAlert"></div>
   </div>`);
-  if (AeroInspectApi.isAuthenticated()) {
-    AeroInspectApi.get('/dashboard').then((data) => {
-      document.querySelector('.preview-banner')?.remove();
-      const values = [data.totalInspections, data.completedInspections, data.pendingInspections, data.totalDetectedDefects];
-      document.querySelectorAll('.stats-grid .stat-card').forEach((card, index) => {
-        card.querySelector('strong').textContent = values[index];
-        card.querySelector('small').textContent = 'Live account data';
-      });
-      const tbody = document.querySelector('.dashboard-grid table tbody');
-      tbody.replaceChildren();
+  Promise.all([AeroInspectApi.get('/dashboard'), AeroInspectApi.get('/domains'), AeroInspectApi.get('/inspections')]).then(([data, domains, inspections]) => {
+    document.getElementById('totalInspections').textContent = data.totalInspections;
+    document.getElementById('completedInspections').textContent = data.completedInspections;
+    document.getElementById('pendingInspections').textContent = data.pendingInspections;
+    document.getElementById('totalDefects').textContent = data.totalDetectedDefects;
+    const rows = document.getElementById('recentInspections');
+    rows.replaceChildren();
+    if (!data.recentInspections.length) {
+      rows.innerHTML = '<tr><td colspan="4">No inspections yet. Create one to get started.</td></tr>';
+    } else {
       data.recentInspections.forEach((inspection) => {
         const row = document.createElement('tr');
-        const date = inspection.inspectionDate || new Date(inspection.createdAt).toLocaleDateString();
-        const state = inspection.status.toLowerCase().replace('_', '-');
-        [inspection.title, inspection.domain, date].forEach((value) => {
+        [inspection.title, inspection.domain, inspectionDate(inspection)].forEach((value) => {
           const cell = document.createElement('td');
           cell.textContent = value || '—';
           row.appendChild(cell);
         });
         const statusCell = document.createElement('td');
         const badge = document.createElement('span');
-        badge.className = `status ${state}`;
-        badge.textContent = inspection.status.replace('_', ' ');
+        badge.className = `status ${inspection.status.toLowerCase().replaceAll('_', '-')}`;
+        badge.textContent = inspection.status.replaceAll('_', ' ');
         statusCell.appendChild(badge);
         row.appendChild(statusCell);
-        tbody.appendChild(row);
+        rows.appendChild(row);
       });
-    }).catch((error) => {
-      const banner = document.querySelector('.preview-banner');
-      if (banner) banner.lastElementChild.textContent = `Live data unavailable: ${error.message}. Showing labelled preview values.`;
+    }
+    const counts = new Map();
+    inspections.forEach((inspection) => counts.set(inspection.domain, (counts.get(inspection.domain) || 0) + 1));
+    const summary = document.getElementById('domainSummary');
+    summary.replaceChildren();
+    domains.forEach((domain) => {
+      const row = document.createElement('div');
+      row.className = 'domain-row';
+      const name = document.createElement('strong');
+      name.textContent = domain.name;
+      const count = document.createElement('span');
+      count.textContent = counts.get(domain.id) || 0;
+      row.append(name, count);
+      summary.appendChild(row);
     });
-  }
+  }).catch((error) => showPageError(error.message));
 }
 
 function createInspection() {
   appShell.init('create','Create Inspection');
-  setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2>New inspection</h2><p>Define the inspection context and target domain</p></div></div>
+  setContent(`<div class="page-content"><div class="page-header"><div><h2>New inspection</h2><p>Define the inspection context and target domain</p></div></div>
     <form class="card form-card" id="inspectionForm"><div class="form-section"><div class="form-grid">
       <div class="form-group"><label for="title">Inspection title</label><input class="field" id="title" required placeholder="e.g. West Bridge Survey"><span class="field-error"></span></div>
       <div class="form-group"><label for="domain">Inspection domain</label><select id="domain" required><option value="">Loading domains…</option></select><span class="field-error"></span></div>
@@ -130,11 +151,11 @@ function createInspection() {
 
 function upload() {
   appShell.init('create','Upload Images');
-  setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2>Upload inspection images</h2><p>JPG, JPEG and PNG files only · Maximum 10 MB per image</p></div></div>
+  setContent(`<div class="page-content"><div class="page-header"><div><h2>Upload inspection images</h2><p>JPG, JPEG and PNG files only · Maximum 10 MB per image</p></div></div>
     <section class="card upload-card"><div class="dropzone" id="dropzone"><div><div class="dropzone-icon">↑</div><h3>Drop images here</h3><p>or browse files from this device</p><button class="btn btn-secondary" id="browseButton" type="button">Browse files</button><input id="fileInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple hidden></div></div><div class="alert error" id="uploadAlert" style="margin:0 22px 16px"></div><div class="preview-grid" id="previewGrid"></div><div class="upload-actions"><div class="progress" id="progress"><i id="progressBar"></i></div><button class="btn btn-primary" id="detectButton" type="button" disabled>Start AI Detection</button></div></section></div>`);
   const input=document.getElementById('fileInput'), drop=document.getElementById('dropzone'), grid=document.getElementById('previewGrid'), alert=document.getElementById('uploadAlert'), detect=document.getElementById('detectButton'), progress=document.getElementById('progress'), bar=document.getElementById('progressBar');
   const files=[];
-  function render(){grid.innerHTML='';files.forEach((file,index)=>{const url=URL.createObjectURL(file);const item=document.createElement('div');item.className='preview-item';item.innerHTML=`<img src="${url}" alt=""><button class="remove-image" type="button" aria-label="Remove ${file.name}">×</button><span>${file.name}</span>`;item.querySelector('button').addEventListener('click',()=>{files.splice(index,1);render()});grid.appendChild(item)});detect.disabled=!files.length;}
+  function render(){grid.querySelectorAll('img').forEach((image)=>URL.revokeObjectURL(image.src));grid.replaceChildren();files.forEach((file,index)=>{const url=URL.createObjectURL(file);const item=document.createElement('div');item.className='preview-item';const image=document.createElement('img');image.src=url;image.alt=file.name;const remove=document.createElement('button');remove.className='remove-image';remove.type='button';remove.setAttribute('aria-label',`Remove ${file.name}`);remove.textContent='×';remove.addEventListener('click',()=>{files.splice(index,1);render()});const name=document.createElement('span');name.textContent=file.name;item.append(image,remove,name);grid.appendChild(item)});detect.disabled=!files.length;}
   function addFiles(list){alert.className='alert error';for(const file of list){if(!['image/jpeg','image/png'].includes(file.type)){alert.textContent='Unsupported file type. Use JPG, JPEG or PNG.';alert.classList.add('visible');continue}if(file.size>10*1024*1024){alert.textContent=`${file.name} exceeds the 10 MB limit.`;alert.classList.add('visible');continue}alert.classList.remove('visible');files.push(file)}render()}
   document.getElementById('browseButton').onclick=()=>input.click();input.onchange=()=>addFiles(input.files);
   ['dragenter','dragover'].forEach(name=>drop.addEventListener(name,e=>{e.preventDefault();drop.classList.add('dragging')}));
@@ -170,22 +191,41 @@ function upload() {
 
 function results() {
   appShell.init('create','Detection Results');
-  setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2 id="resultTitle">Detection results</h2><p id="resultSubtitle">No real predictions are available</p></div><a class="btn btn-primary no-print" href="report.html">Generate Report</a></div><div class="alert error visible" id="resultMessage" style="margin-bottom:18px">AI detection is not currently supported. No model is configured for this domain, so no defect predictions can be displayed.</div><div class="dashboard-grid"><section class="card" style="min-height:420px;display:grid;place-items:center;color:#8796a6;text-align:center"><div><div style="font-size:44px">◇</div><strong>No processed image preview</strong><p style="font-size:12px">Original images have been uploaded. A processed image appears only after model inference.</p></div></section><section class="card"><div class="card-header"><h3>Inspection summary</h3></div><div style="padding:18px"><div class="domain-row"><strong>Detected defects</strong><span>Unavailable</span></div><div class="domain-row"><strong>Highest severity</strong><span>Unavailable</span></div><div class="domain-row"><strong>Model status</strong><span>Not configured</span></div></div></section></div></div>`);
+  setContent(`<div class="page-content"><div class="page-header"><div><h2 id="resultTitle">Detection results</h2><p id="resultSubtitle">Loading inspection…</p></div><a class="btn btn-primary no-print" id="reportLink" href="report.html">Generate Report</a></div><div class="alert error" id="resultMessage" style="margin-bottom:18px"></div><div class="dashboard-grid"><section class="card" style="min-height:220px"><div class="card-header"><h3>YOLO detections</h3></div><div class="table-wrap"><table><thead><tr><th>Class</th><th>Confidence</th><th>Severity</th><th>Bounding box</th></tr></thead><tbody id="detectionRows"><tr><td colspan="4">Loading results…</td></tr></tbody></table></div></section><section class="card"><div class="card-header"><h3>Inspection summary</h3></div><div style="padding:18px"><div class="domain-row"><strong>Detected defects</strong><span id="detectionCount">—</span></div><div class="domain-row"><strong>Model</strong><span>YOLO</span></div><div class="domain-row"><strong>Assessment status</strong><span id="assessmentStatus">Loading</span></div></div></section></div></div>`);
   const inspectionId = sessionStorage.getItem('aeroinspect_current_inspection');
   if (AeroInspectApi.isAuthenticated() && inspectionId) {
     Promise.all([
       AeroInspectApi.get(`/inspections/${inspectionId}`),
       AeroInspectApi.get(`/inspections/${inspectionId}/detections`)
     ]).then(([inspection, detections]) => {
-      document.querySelector('.preview-banner')?.remove();
       document.getElementById('resultTitle').textContent = inspection.title;
       document.getElementById('resultSubtitle').textContent = `Inspection ${inspection.id} · ${inspection.domain}`;
-      document.getElementById('resultMessage').textContent = sessionStorage.getItem('aeroinspect_detection_message') || 'No detections were returned.';
-      document.querySelectorAll('.dashboard-grid .domain-row span').forEach((value, index) => {
-        value.textContent = index === 0 ? String(detections.length) : index === 1 ? 'Not assessed' : 'Unavailable';
-      });
+      document.getElementById('reportLink').href = `report.html?id=${encodeURIComponent(inspection.id)}`;
+      document.getElementById('detectionCount').textContent = detections.length;
+      const status = inspection.status.replaceAll('_', ' ');
+      document.getElementById('assessmentStatus').textContent = status;
+      const message = sessionStorage.getItem('aeroinspect_detection_message') || 'No detections were returned.';
+      const resultMessage = document.getElementById('resultMessage');
+      resultMessage.textContent = message;
+      resultMessage.classList.toggle('visible', inspection.status === 'FAILED');
+      const rows = document.getElementById('detectionRows');
+      rows.replaceChildren();
+      if (!detections.length) {
+        rows.innerHTML = `<tr><td colspan="4">${inspection.status === 'COMPLETED' ? 'YOLO found no detections.' : 'No detection results are available.'}</td></tr>`;
+      } else {
+        detections.forEach((detection) => {
+          const row = document.createElement('tr');
+          [detection.defectClass, `${(detection.confidence * 100).toFixed(1)}%`, detection.severity || 'UNASSESSED', detection.boundingBox].forEach((value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+          rows.appendChild(row);
+        });
+      }
     }).catch((error) => {
       document.getElementById('resultMessage').textContent = `Unable to load inspection results: ${error.message}`;
+      document.getElementById('resultMessage').classList.add('visible');
     });
   }
 }
@@ -267,11 +307,167 @@ function profile() {
   document.getElementById('logoutButton').addEventListener('click',()=>{AeroInspectApi.logout();location.href='login.html'});
 }
 
-if (pageName === 'dashboard.html') dashboard();
+function renderHistory() {
+  appShell.init('history', 'Inspection History');
+  setContent(`<div class="page-content"><div class="page-header"><div><h2>Inspection history</h2><p>Search and review your saved inspections</p></div><a class="btn btn-primary" href="create-inspection.html">＋ New Inspection</a></div><div class="filters"><input class="field" id="historySearch" placeholder="Search title or location"><select id="domainFilter"><option value="">All domains</option></select><select id="statusFilter"><option value="">All statuses</option><option value="COMPLETED">Completed</option><option value="PENDING">Pending</option><option value="IN_PROGRESS">In progress</option><option value="FAILED">Failed</option></select></div><section class="card"><div class="table-wrap"><table><thead><tr><th>Inspection</th><th>Domain</th><th>Location</th><th>Date</th><th>Priority</th><th>Status</th><th></th></tr></thead><tbody id="historyRows"><tr><td colspan="7">Loading inspections…</td></tr></tbody></table></div></section><div class="alert error" id="pageAlert"></div></div>`);
+  const filterRows = () => {
+    const search = document.getElementById('historySearch').value.toLowerCase();
+    const domain = document.getElementById('domainFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    document.querySelectorAll('#historyRows tr[data-title]').forEach((row) => {
+      row.hidden = (!row.textContent.toLowerCase().includes(search))
+        || (Boolean(domain) && row.dataset.domain !== domain)
+        || (Boolean(status) && row.dataset.status !== status);
+    });
+  };
+  ['historySearch', 'domainFilter', 'statusFilter'].forEach((id) => {
+    document.getElementById(id).addEventListener(id === 'historySearch' ? 'input' : 'change', filterRows);
+  });
+  Promise.all([AeroInspectApi.get('/inspections'), AeroInspectApi.get('/domains')]).then(([inspections, domains]) => {
+    const names = new Map(domains.map((domain) => [domain.id, domain.name]));
+    const domainFilter = document.getElementById('domainFilter');
+    domains.forEach((domain) => domainFilter.add(new Option(domain.name, domain.id)));
+    const rows = document.getElementById('historyRows');
+    rows.replaceChildren();
+    if (!inspections.length) {
+      rows.innerHTML = '<tr><td colspan="7">No inspections yet. Create one to get started.</td></tr>';
+      return;
+    }
+    inspections.forEach((inspection) => {
+      const row = document.createElement('tr');
+      const domainName = names.get(inspection.domain) || inspection.domain;
+      row.dataset.title = inspection.title;
+      row.dataset.domain = inspection.domain;
+      row.dataset.status = inspection.status;
+      [inspection.title, domainName, inspection.location || '—', inspectionDate(inspection), inspection.priority].forEach((value) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      const statusCell = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = `status ${inspection.status.toLowerCase().replaceAll('_', '-')}`;
+      badge.textContent = inspection.status.replaceAll('_', ' ');
+      statusCell.appendChild(badge);
+      row.appendChild(statusCell);
+      const actionCell = document.createElement('td');
+      const link = document.createElement('a');
+      link.href = `inspection-details.html?id=${encodeURIComponent(inspection.id)}`;
+      link.textContent = 'View';
+      actionCell.appendChild(link);
+      row.appendChild(actionCell);
+      rows.appendChild(row);
+    });
+  }).catch((error) => showPageError(error.message));
+}
+
+function renderDetails() {
+  appShell.init('history', 'Inspection Details');
+  setContent(`<div class="page-content"><div class="page-header"><div><h2 id="detailTitle">Inspection details</h2><p id="detailSubtitle">Loading inspection…</p></div><a class="btn btn-primary no-print" id="detailReport" href="report.html">View Report</a></div><div class="dashboard-grid"><section class="card"><div class="card-header"><h3>Inspection information</h3><span class="status" id="detailStatus"></span></div><div style="padding:18px"><div class="domain-row"><strong>Domain</strong><span id="detailDomain">—</span></div><div class="domain-row"><strong>Location</strong><span id="detailLocation">—</span></div><div class="domain-row"><strong>Date</strong><span id="detailDate">—</span></div><div class="domain-row"><strong>Priority</strong><span id="detailPriority">—</span></div><div class="domain-row"><strong>Description</strong><span id="detailDescription">—</span></div></div></section><section class="card"><div class="card-header"><h3>YOLO detection status</h3></div><div style="padding:18px" id="detailDetection">Loading detection results…</div></section></div><div class="alert error" id="pageAlert"></div></div>`);
+  const id = new URLSearchParams(location.search).get('id') || sessionStorage.getItem('aeroinspect_current_inspection');
+  if (!id) return showPageError('Select an inspection from history to view its details.');
+  Promise.all([AeroInspectApi.get(`/inspections/${encodeURIComponent(id)}`), AeroInspectApi.get(`/inspections/${encodeURIComponent(id)}/detections`)]).then(([inspection, detections]) => {
+    document.getElementById('detailTitle').textContent = inspection.title;
+    document.getElementById('detailSubtitle').textContent = `Inspection ${inspection.id}`;
+    document.getElementById('detailReport').href = `report.html?id=${encodeURIComponent(inspection.id)}`;
+    const status = document.getElementById('detailStatus');
+    status.className = `status ${inspection.status.toLowerCase().replaceAll('_', '-')}`;
+    status.textContent = inspection.status.replaceAll('_', ' ');
+    document.getElementById('detailDomain').textContent = inspection.domain;
+    document.getElementById('detailLocation').textContent = inspection.location || '—';
+    document.getElementById('detailDate').textContent = inspectionDate(inspection);
+    document.getElementById('detailPriority').textContent = inspection.priority;
+    document.getElementById('detailDescription').textContent = inspection.description || '—';
+    document.getElementById('detailDetection').textContent = inspection.status === 'COMPLETED'
+      ? `${detections.length} YOLO detection${detections.length === 1 ? '' : 's'} saved.`
+      : inspection.status === 'FAILED' ? 'YOLO inference failed. Verify the configured weights and service, then retry.' : 'No completed YOLO run yet.';
+  }).catch((error) => showPageError(error.message));
+}
+
+function renderReport() {
+  appShell.init('history', 'Inspection Report');
+  setContent(`<div class="page-content"><div class="page-header"><div><h2 id="reportTitle">Inspection report</h2><p id="reportSubtitle">Loading saved report…</p></div><div class="no-print"><button class="btn btn-secondary" id="printReport">Print</button></div></div><section class="card" style="max-width:900px"><div style="padding:28px"><div style="display:flex;justify-content:space-between;border-bottom:1px solid #e4eaf0;padding-bottom:20px"><strong style="font-size:22px;color:#07182f">Aero<span style="color:#1b66d9">Inspect</span></strong><span style="color:#7d8c9b;font-size:11px">Inspection report</span></div><div class="form-grid" style="margin-top:24px"><div class="domain-row"><strong>Inspection ID</strong><span id="reportId">—</span></div><div class="domain-row"><strong>Domain</strong><span id="reportDomain">—</span></div><div class="domain-row"><strong>Location</strong><span id="reportLocation">—</span></div><div class="domain-row"><strong>Inspection date</strong><span id="reportDate">—</span></div><div class="domain-row"><strong>Status</strong><span id="reportStatus">—</span></div><div class="domain-row"><strong>Uploaded images</strong><span id="reportImageCount">—</span></div></div><div class="alert error" id="reportAlert" style="margin-top:22px"></div><h3 style="margin-top:28px">YOLO findings</h3><p id="reportSummary" style="color:#66768a;font-size:13px;line-height:1.7">Loading findings…</p><div class="table-wrap"><table><thead><tr><th>Detected class</th><th>Confidence</th><th>Severity</th><th>Bounding box</th></tr></thead><tbody id="reportDetections"></tbody></table></div></div></section></div>`);
+  document.getElementById('printReport').addEventListener('click', () => window.print());
+  const id = new URLSearchParams(location.search).get('id') || sessionStorage.getItem('aeroinspect_current_inspection');
+  if (!id) {
+    const alert = document.getElementById('reportAlert');
+    alert.textContent = 'Select an inspection from history to view its report.';
+    alert.classList.add('visible');
+    return;
+  }
+  AeroInspectApi.get(`/inspections/${encodeURIComponent(id)}/report`).then((data) => {
+    document.getElementById('reportTitle').textContent = data.title;
+    document.getElementById('reportSubtitle').textContent = `Report for inspection ${data.inspectionId}`;
+    document.getElementById('reportId').textContent = data.inspectionId;
+    document.getElementById('reportDomain').textContent = data.domain;
+    document.getElementById('reportLocation').textContent = data.location || '—';
+    document.getElementById('reportDate').textContent = data.inspectionDate || '—';
+    document.getElementById('reportStatus').textContent = data.status.replaceAll('_', ' ');
+    document.getElementById('reportImageCount').textContent = data.imageCount;
+    document.getElementById('reportSummary').textContent = data.aiStatus;
+    const rows = document.getElementById('reportDetections');
+    if (!data.detections.length) rows.innerHTML = '<tr><td colspan="4">No saved detections.</td></tr>';
+    data.detections.forEach((detection) => {
+      const row = document.createElement('tr');
+      [detection.defectClass, `${(detection.confidence * 100).toFixed(1)}%`, detection.severity || 'UNASSESSED', detection.boundingBox].forEach((value) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      rows.appendChild(row);
+    });
+    if (data.status === 'FAILED') {
+      const alert = document.getElementById('reportAlert');
+      alert.textContent = 'YOLO inference did not complete; this report contains no AI findings.';
+      alert.classList.add('visible');
+    }
+  }).catch((error) => {
+    const alert = document.getElementById('reportAlert');
+    alert.textContent = error.message;
+    alert.classList.add('visible');
+  });
+}
+
+function renderProfile() {
+  appShell.init('profile', 'Profile');
+  setContent(`<div class="page-content"><div class="page-header"><div><h2>User profile</h2><p>Manage account information</p></div></div><form class="card form-card" id="profileForm"><div class="form-section"><div class="form-grid"><div class="form-group"><label for="profileName">Full name</label><input class="field" id="profileName" required maxlength="100"></div><div class="form-group"><label for="profileEmail">Email</label><input class="field" id="profileEmail" type="email" readonly></div><div class="form-group"><label for="profilePhone">Phone</label><input class="field" id="profilePhone" type="tel" maxlength="30"></div></div></div><div class="alert error" id="pageAlert"></div><div class="form-actions"><button class="btn btn-secondary" id="logoutButton" type="button">Logout</button><button class="btn btn-primary" type="submit">Save changes</button></div></form></div>`);
+  AeroInspectApi.get('/users/profile').then((user) => {
+    document.getElementById('profileName').value = user.name || '';
+    document.getElementById('profileEmail').value = user.email || '';
+    document.getElementById('profilePhone').value = user.phone || '';
+  }).catch((error) => showPageError(error.message));
+  document.getElementById('logoutButton').addEventListener('click', () => {
+    AeroInspectApi.logout();
+    location.href = 'login.html';
+  });
+  document.getElementById('profileForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const user = await AeroInspectApi.put('/users/profile', {
+        name: document.getElementById('profileName').value.trim(),
+        phone: document.getElementById('profilePhone').value.trim()
+      });
+      document.getElementById('profileName').value = user.name;
+      const alert = document.getElementById('pageAlert');
+      alert.className = 'alert success visible';
+      alert.textContent = 'Profile saved.';
+    } catch (error) {
+      showPageError(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+if (!AeroInspectApi.isAuthenticated()) {
+  window.location.replace('login.html');
+} else if (pageName === 'dashboard.html') dashboard();
 else if (pageName === 'create-inspection.html') createInspection();
 else if (pageName === 'upload.html') upload();
 else if (pageName === 'results.html') results();
-else if (pageName === 'history.html') history();
-else if (pageName === 'inspection-details.html') details();
-else if (pageName === 'report.html') report();
-else if (pageName === 'profile.html') profile();
+else if (pageName === 'history.html') renderHistory();
+else if (pageName === 'inspection-details.html') renderDetails();
+else if (pageName === 'report.html') renderReport();
+else if (pageName === 'profile.html') renderProfile();

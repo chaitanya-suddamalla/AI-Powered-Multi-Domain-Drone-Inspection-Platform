@@ -48,7 +48,12 @@ public class ReportService {
     report.put("defectCount", found.size());
     report.put("detections", detectionItems);
     report.put("status", inspection.getStatus());
-    report.put("aiStatus", "No trained model is currently available.");
+    String aiStatus = switch (inspection.getStatus()) {
+      case COMPLETED -> "YOLO inference completed. Detection severity is unassessed and requires expert review.";
+      case FAILED -> "YOLO inference failed. Verify that trained model weights are installed and the inference service is running.";
+      default -> "YOLO inference has not completed for this inspection.";
+    };
+    report.put("aiStatus", aiStatus);
     return report;
   }
 }
