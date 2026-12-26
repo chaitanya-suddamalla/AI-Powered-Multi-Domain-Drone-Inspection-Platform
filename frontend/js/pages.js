@@ -21,6 +21,38 @@ function dashboard() {
       <section class="card"><div class="card-header"><h3>Domain summary</h3></div><div class="domain-summary"><div class="domain-row"><strong>Road &amp; Bridge</strong><span>4</span><div class="domain-bar"><i style="width:80%"></i></div></div><div class="domain-row"><strong>Solar Panel</strong><span>3</span><div class="domain-bar"><i style="width:60%"></i></div></div><div class="domain-row"><strong>Building</strong><span>3</span><div class="domain-bar"><i style="width:60%"></i></div></div><div class="domain-row"><strong>Dam</strong><span>2</span><div class="domain-bar"><i style="width:40%"></i></div></div></div></section>
     </div>
   </div>`);
+  if (AeroInspectApi.isAuthenticated()) {
+    AeroInspectApi.get('/dashboard').then((data) => {
+      document.querySelector('.preview-banner')?.remove();
+      const values = [data.totalInspections, data.completedInspections, data.pendingInspections, data.totalDetectedDefects];
+      document.querySelectorAll('.stats-grid .stat-card').forEach((card, index) => {
+        card.querySelector('strong').textContent = values[index];
+        card.querySelector('small').textContent = 'Live account data';
+      });
+      const tbody = document.querySelector('.dashboard-grid table tbody');
+      tbody.replaceChildren();
+      data.recentInspections.forEach((inspection) => {
+        const row = document.createElement('tr');
+        const date = inspection.inspectionDate || new Date(inspection.createdAt).toLocaleDateString();
+        const state = inspection.status.toLowerCase().replace('_', '-');
+        [inspection.title, inspection.domain, date].forEach((value) => {
+          const cell = document.createElement('td');
+          cell.textContent = value || '—';
+          row.appendChild(cell);
+        });
+        const statusCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = `status ${state}`;
+        badge.textContent = inspection.status.replace('_', ' ');
+        statusCell.appendChild(badge);
+        row.appendChild(statusCell);
+        tbody.appendChild(row);
+      });
+    }).catch((error) => {
+      const banner = document.querySelector('.preview-banner');
+      if (banner) banner.lastElementChild.textContent = `Live data unavailable: ${error.message}. Showing labelled preview values.`;
+    });
+  }
 }
 
 function createInspection() {
@@ -28,34 +60,71 @@ function createInspection() {
   setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2>New inspection</h2><p>Define the inspection context and target domain</p></div></div>
     <form class="card form-card" id="inspectionForm"><div class="form-section"><div class="form-grid">
       <div class="form-group"><label for="title">Inspection title</label><input class="field" id="title" required placeholder="e.g. West Bridge Survey"><span class="field-error"></span></div>
-      <div class="form-group"><label for="domain">Inspection domain</label><select id="domain" required><option value="">Select a domain</option><option value="building">Building Inspection</option><option value="dam">Dam Inspection</option><option value="solar">Solar Panel Inspection</option><option value="railway">Railway Track Inspection</option><option value="wind-turbine">Wind Turbine Inspection</option><option value="pipeline">Pipeline Inspection</option><option value="road-bridge">Road &amp; Bridge Inspection</option><option value="industrial">Industrial Infrastructure</option></select><span class="field-error"></span></div>
+      <div class="form-group"><label for="domain">Inspection domain</label><select id="domain" required><option value="">Loading domains…</option></select><span class="field-error"></span></div>
       <div class="form-group"><label for="location">Location</label><input class="field" id="location" required placeholder="Site or address"><span class="field-error"></span></div>
       <div class="form-group"><label for="date">Inspection date</label><input class="field" id="date" type="date" required><span class="field-error"></span></div>
       <div class="form-group"><label for="priority">Priority</label><select id="priority"><option>Normal</option><option>Low</option><option>High</option><option>Critical</option></select></div>
       <div class="form-group"><label for="description">Description</label><textarea id="description" placeholder="Add operational context or known concerns"></textarea></div>
       <div class="domain-info" id="domainInfo"></div>
     </div></div><div class="alert error" id="createAlert" style="margin:0 22px 16px"></div><div class="form-actions"><a class="btn btn-secondary" href="dashboard.html">Cancel</a><button class="btn btn-primary" type="submit">Create &amp; Continue</button></div></form></div>`);
-  const domainDescriptions = {
-    building:'Defect categories include cracks, surface damage and structural defects. No trained model is currently configured.',
-    dam:'Defect categories include surface cracks, leakage indicators and concrete damage. No trained model is currently configured.',
-    solar:'Defect categories include panel cracks and surface defects. No trained model is currently configured.',
-    railway:'Defect categories include track defects and visible rail damage. No trained model is currently configured.',
-    'wind-turbine':'Defect categories include blade damage and erosion. No trained model is currently configured.',
-    pipeline:'Defect categories include corrosion and leak indicators. No trained model is currently configured.',
-    'road-bridge':'Defect categories include road surface and bridge damage. No trained model is currently configured.',
-    industrial:'Defect categories include visible structural and equipment surface defects. No trained model is currently configured.'
-  };
+  const domainSelect = document.getElementById('domain');
+  const domainDescriptions = new Map();
+  AeroInspectApi.get('/domains').then((domains) => {
+    domainSelect.replaceChildren(new Option('Select a domain', ''));
+    domains.forEach((domain) => {
+      const option = new Option(domain.name, domain.id);
+      option.dataset.modelAvailable = String(domain.modelAvailable);
+      domainSelect.add(option);
+      domainDescriptions.set(domain.id, domain.description);
+    });
+  }).catch((error) => {
+    domainSelect.replaceChildren(new Option('Could not load domains', ''));
+    domainSelect.disabled = true;
+    const alert = document.getElementById('createAlert');
+    alert.textContent = `Unable to load inspection domains: ${error.message}`;
+    alert.classList.add('visible');
+  });
   document.getElementById('domain').addEventListener('change',(event)=>{
     const info=document.getElementById('domainInfo'); const value=event.target.value;
     if(!value){info.classList.remove('visible');return}
-    info.innerHTML=`<strong>AI model unavailable</strong><p>${domainDescriptions[value]}</p>`; info.classList.add('visible');
+    const selected = event.target.selectedOptions[0];
+    info.replaceChildren();
+    const status = document.createElement('strong');
+    status.textContent = selected.dataset.modelAvailable === 'true' ? 'AI model available' : 'AI model unavailable';
+    const description = document.createElement('p');
+    description.textContent = domainDescriptions.get(value) || '';
+    info.append(status, description);
+    info.classList.add('visible');
   });
-  document.getElementById('inspectionForm').addEventListener('submit',(event)=>{
+  document.getElementById('inspectionForm').addEventListener('submit',async (event)=>{
     event.preventDefault(); let valid=true;
     ['title','domain','location','date'].forEach(id=>{const input=document.getElementById(id);if(!input.value.trim()){input.classList.add('invalid');valid=false}else input.classList.remove('invalid')});
     if(!valid)return;
-    try { const result={id:'AI-'+Date.now().toString().slice(-6),title:document.getElementById('title').value,domain:document.getElementById('domain').value,location:document.getElementById('location').value,date:document.getElementById('date').value,priority:document.getElementById('priority').value,description:document.getElementById('description').value}; localStorage.setItem('aeroinspect_draft',JSON.stringify(result)); } catch(e){}
-    window.location.href='upload.html';
+    const alert = document.getElementById('createAlert');
+    alert.className = 'alert error';
+    if (!AeroInspectApi.isAuthenticated()) {
+      alert.textContent = 'Sign in before creating an inspection.';
+      alert.classList.add('visible');
+      return;
+    }
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const inspection = await AeroInspectApi.post('/inspections', {
+        title: document.getElementById('title').value.trim(),
+        domain: domainSelect.value,
+        location: document.getElementById('location').value.trim(),
+        inspectionDate: document.getElementById('date').value,
+        priority: document.getElementById('priority').value.toUpperCase(),
+        description: document.getElementById('description').value.trim()
+      });
+      sessionStorage.setItem('aeroinspect_current_inspection', String(inspection.id));
+      window.location.href = 'upload.html';
+    } catch (error) {
+      alert.textContent = error.message;
+      alert.classList.add('visible');
+      button.disabled = false;
+    }
   });
 }
 
@@ -71,21 +140,113 @@ function upload() {
   ['dragenter','dragover'].forEach(name=>drop.addEventListener(name,e=>{e.preventDefault();drop.classList.add('dragging')}));
   ['dragleave','drop'].forEach(name=>drop.addEventListener(name,e=>{e.preventDefault();drop.classList.remove('dragging')}));
   drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
-  detect.addEventListener('click',()=>{
-    alert.className='alert error';alert.textContent='AI detection is unavailable because no trained domain model is currently configured.';alert.classList.add('visible');
+  detect.addEventListener('click',async ()=>{
+    const inspectionId = sessionStorage.getItem('aeroinspect_current_inspection');
+    if (!AeroInspectApi.isAuthenticated() || !inspectionId) {
+      alert.textContent = 'Create an inspection and sign in before uploading images.';
+      alert.className = 'alert error visible';
+      return;
+    }
+    detect.disabled = true;
+    detect.textContent = 'Uploading…';
+    alert.className = 'alert';
+    try {
+      const formData = new FormData();
+      files.forEach((file) => formData.append('files', file));
+      await AeroInspectApi.post(`/inspections/${inspectionId}/images`, formData);
+      progress.classList.add('visible');
+      bar.style.width = '100%';
+      const detection = await AeroInspectApi.post(`/inspections/${inspectionId}/detect`, {});
+      sessionStorage.setItem('aeroinspect_detection_message', detection.message || '');
+      window.location.href = 'results.html';
+    } catch (error) {
+      alert.textContent = error.message;
+      alert.className = 'alert error visible';
+      detect.disabled = false;
+      detect.textContent = 'Start AI Detection';
+    }
   });
 }
 
 function results() {
   appShell.init('create','Detection Results');
-  setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2>Detection results</h2><p>Inspection AI-000000 · No real predictions are available</p></div><a class="btn btn-primary no-print" href="report.html">Generate Report</a></div><div class="alert error visible" style="margin-bottom:18px">AI detection is not currently supported. No model is configured for this domain, so no defect predictions can be displayed.</div><div class="dashboard-grid"><section class="card" style="min-height:420px;display:grid;place-items:center;color:#8796a6;text-align:center"><div><div style="font-size:44px">◇</div><strong>No processed image</strong><p style="font-size:12px">Upload and model inference will appear here after integration.</p></div></section><section class="card"><div class="card-header"><h3>Inspection summary</h3></div><div style="padding:18px"><div class="domain-row"><strong>Detected defects</strong><span>Unavailable</span></div><div class="domain-row"><strong>Highest severity</strong><span>Unavailable</span></div><div class="domain-row"><strong>Model status</strong><span>Not configured</span></div></div></section></div></div>`);
+  setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2 id="resultTitle">Detection results</h2><p id="resultSubtitle">No real predictions are available</p></div><a class="btn btn-primary no-print" href="report.html">Generate Report</a></div><div class="alert error visible" id="resultMessage" style="margin-bottom:18px">AI detection is not currently supported. No model is configured for this domain, so no defect predictions can be displayed.</div><div class="dashboard-grid"><section class="card" style="min-height:420px;display:grid;place-items:center;color:#8796a6;text-align:center"><div><div style="font-size:44px">◇</div><strong>No processed image preview</strong><p style="font-size:12px">Original images have been uploaded. A processed image appears only after model inference.</p></div></section><section class="card"><div class="card-header"><h3>Inspection summary</h3></div><div style="padding:18px"><div class="domain-row"><strong>Detected defects</strong><span>Unavailable</span></div><div class="domain-row"><strong>Highest severity</strong><span>Unavailable</span></div><div class="domain-row"><strong>Model status</strong><span>Not configured</span></div></div></section></div></div>`);
+  const inspectionId = sessionStorage.getItem('aeroinspect_current_inspection');
+  if (AeroInspectApi.isAuthenticated() && inspectionId) {
+    Promise.all([
+      AeroInspectApi.get(`/inspections/${inspectionId}`),
+      AeroInspectApi.get(`/inspections/${inspectionId}/detections`)
+    ]).then(([inspection, detections]) => {
+      document.querySelector('.preview-banner')?.remove();
+      document.getElementById('resultTitle').textContent = inspection.title;
+      document.getElementById('resultSubtitle').textContent = `Inspection ${inspection.id} · ${inspection.domain}`;
+      document.getElementById('resultMessage').textContent = sessionStorage.getItem('aeroinspect_detection_message') || 'No detections were returned.';
+      document.querySelectorAll('.dashboard-grid .domain-row span').forEach((value, index) => {
+        value.textContent = index === 0 ? String(detections.length) : index === 1 ? 'Not assessed' : 'Unavailable';
+      });
+    }).catch((error) => {
+      document.getElementById('resultMessage').textContent = `Unable to load inspection results: ${error.message}`;
+    });
+  }
 }
 
 function history() {
   appShell.init('history','Inspection History');
   setContent(`${previewBanner}<div class="page-content"><div class="page-header"><div><h2>Inspection history</h2><p>Search and review previous inspections</p></div><a class="btn btn-primary" href="create-inspection.html">＋ New Inspection</a></div><div class="filters"><input class="field" id="historySearch" placeholder="Search title or location"><select id="domainFilter"><option value="">All domains</option><option>Building Inspection</option><option>Dam Inspection</option><option>Solar Panel Inspection</option><option>Road &amp; Bridge Inspection</option></select><select id="statusFilter"><option value="">All statuses</option><option>Completed</option><option>Pending</option><option>In progress</option></select></div><section class="card"><div class="table-wrap"><table><thead><tr><th>Inspection</th><th>Domain</th><th>Location</th><th>Date</th><th>Priority</th><th>Status</th><th></th></tr></thead><tbody id="historyRows"><tr data-title="West Bridge Survey" data-domain="Road &amp; Bridge Inspection" data-status="Completed"><td>West Bridge Survey</td><td>Road &amp; Bridge</td><td>West Junction</td><td>18 Dec 2026</td><td>High</td><td><span class="status completed">Completed</span></td><td><a href="inspection-details.html" style="color:#1b66d9;font-weight:800">View</a></td></tr><tr data-title="Solar Array Block C" data-domain="Solar Panel Inspection" data-status="In progress"><td>Solar Array Block C</td><td>Solar Panel</td><td>North Plant</td><td>17 Dec 2026</td><td>Normal</td><td><span class="status in-progress">In progress</span></td><td><a href="inspection-details.html" style="color:#1b66d9;font-weight:800">View</a></td></tr><tr data-title="North Dam Wall" data-domain="Dam Inspection" data-status="Pending"><td>North Dam Wall</td><td>Dam</td><td>Reservoir 3</td><td>14 Dec 2026</td><td>Critical</td><td><span class="status pending">Pending</span></td><td><a href="inspection-details.html" style="color:#1b66d9;font-weight:800">View</a></td></tr></tbody></table></div></section></div>`);
-  function filterRows(){const search=document.getElementById('historySearch').value.toLowerCase(),domain=document.getElementById('domainFilter').value,status=document.getElementById('statusFilter').value;document.querySelectorAll('#historyRows tr').forEach(row=>{row.style.display=(!search||row.dataset.title.toLowerCase().includes(search)||row.textContent.toLowerCase().includes(search))&&(!domain||row.dataset.domain===domain)&&(!status||row.dataset.status===status?'':'none')?'':'none'})}
+  function filterRows(){
+    const search=document.getElementById('historySearch').value.toLowerCase();
+    const domain=document.getElementById('domainFilter').value;
+    const status=document.getElementById('statusFilter').value;
+    document.querySelectorAll('#historyRows tr').forEach(row=>{
+      const matches=(!search||row.dataset.title.toLowerCase().includes(search)||row.textContent.toLowerCase().includes(search))
+        &&(!domain||row.dataset.domain===domain)&&(!status||row.dataset.status===status);
+      row.style.display=matches?'':'none';
+    });
+  }
   ['historySearch','domainFilter','statusFilter'].forEach(id=>document.getElementById(id).addEventListener(id==='historySearch'?'input':'change',filterRows));
+  if (AeroInspectApi.isAuthenticated()) {
+    Promise.all([AeroInspectApi.get('/inspections'), AeroInspectApi.get('/domains')]).then(([inspections, domains]) => {
+      document.querySelector('.preview-banner')?.remove();
+      const names = new Map(domains.map((domain) => [domain.id, domain.name]));
+      const domainFilter = document.getElementById('domainFilter');
+      domains.forEach((domain) => domainFilter.add(new Option(domain.name, domain.name)));
+      const tbody = document.getElementById('historyRows');
+      tbody.replaceChildren();
+      inspections.forEach((inspection) => {
+        const row = document.createElement('tr');
+        const domainName = names.get(inspection.domain) || inspection.domain;
+        const statusName = inspection.status.replaceAll('_', ' ');
+        row.dataset.title = inspection.title;
+        row.dataset.domain = domainName;
+        row.dataset.status = statusName;
+        const values = [inspection.title, domainName, inspection.location || '—',
+          inspection.inspectionDate || new Date(inspection.createdAt).toLocaleDateString(), inspection.priority];
+        values.forEach((value) => {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        const statusCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = `status ${inspection.status.toLowerCase().replace('_', '-')}`;
+        badge.textContent = statusName;
+        statusCell.appendChild(badge);
+        row.appendChild(statusCell);
+        const actionCell = document.createElement('td');
+        const link = document.createElement('a');
+        link.href = `inspection-details.html?id=${encodeURIComponent(inspection.id)}`;
+        link.textContent = 'View';
+        link.style.cssText = 'color:#1b66d9;font-weight:800';
+        actionCell.appendChild(link);
+        row.appendChild(actionCell);
+        tbody.appendChild(row);
+      });
+      filterRows();
+    }).catch((error) => {
+      const banner = document.querySelector('.preview-banner');
+      if (banner) banner.lastElementChild.textContent = `Live data unavailable: ${error.message}. Showing labelled preview rows.`;
+    });
+  }
 }
 
 function details() {

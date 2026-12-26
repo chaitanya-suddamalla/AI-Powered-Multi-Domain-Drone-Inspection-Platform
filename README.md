@@ -4,10 +4,10 @@ AeroInspect is a multi-domain drone inspection platform for reviewing infrastruc
 
 ## Current phase
 
-The complete frontend prototype is implemented. The application shell, authentication screens,
-dashboard, inspection creation, upload, results, history, details, report and profile pages
-are present. Dashboard, history and report examples are explicitly labelled as previews.
-No fake AI predictions or saved inspection results are generated.
+The frontend application shell and user workflows are implemented. Spring Boot now provides
+JWT authentication, user-owned inspection CRUD, dashboard data, image uploads and detection
+status APIs. The frontend remains connected to live backend data where available. AI and report
+content is not fabricated: no detection model is configured yet.
 
 ## Run the frontend
 
@@ -28,7 +28,10 @@ When Spring Boot is available, the frontend API client sends requests to
 From the project root:
 
 ```powershell
-$mvn = "$env:LOCALAPPDATA\AeroInspect-tools\apache-maven-3.9.9\bin\mvn.cmd"
+$env:JAVA_HOME = "$env:LOCALAPPDATA\jdks\jdk-25.0.2"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+$mvn = "$env:USERPROFILE\.maven\maven-3.9.15\bin\mvn.cmd"
+& $mvn -f springboot-backend/pom.xml test
 & $mvn -f springboot-backend/pom.xml spring-boot:run
 ```
 
